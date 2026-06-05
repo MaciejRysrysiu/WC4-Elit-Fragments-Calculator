@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kalkulator WC4</title>
+    <style>
+        body { 
+        font-family: Arial, sans-serif; 
+        padding: 20px; 
+        max-width: 800px; 
+        margin: 0 auto; 
+        }
+        .character-row { 
+        margin-bottom: 8px; 
+        display: flex; 
+        align-items: center; 
+        }
+        label { 
+        display: inline-block; 
+        width: 200px; 
+        font-weight: bold; 
+        }
+        select, input { 
+        padding: 5px; 
+        margin-right: 10px;
+        }
+        #results { 
+        margin-top: 20px; 
+        padding: 15px; 
+        border: 1px solid #ccc; 
+        background: #f9f9f9; 
+        border-radius: 5px; 
+        }
+        .type-stat { 
+        margin-left: 20px; 
+        font-size: 1.1em; 
+        color: #333; 
+        margin-bottom: 5px; 
+        }
+        button { 
+        padding: 10px 20px; 
+        font-size: 16px; 
+        cursor: pointer; 
+        background: #007bff; 
+        color: white; 
+        border: none; 
+        border-radius: 5px; 
+        }
+        button:hover { 
+        background: #0056b3; 
+        }
+        hr { 
+        margin: 20px 0; 
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Kalkulator Fragmentów</h1>
+    
+    <div id="container">
+        </div>
+
+    <hr>
+    <button onclick="calculateResult()">Oblicz Wyniki</button>
+
+    <div id="results">
+        <h2>Wyniki</h2>
+        <div id="output">
+            Kliknij przycisk "Oblicz Wyniki", aby zobaczyć statystyki...
+        </div>
+    </div>
+
+    <script>
+        const config = {
+            levels: ["Locked", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"],
+            shardsPerLevel: {
+                "Locked": 0, "0": 30, "1": 35, "2": 50, "3": 80, "4": 140, 
+                "5": 210, "6": 290, "7": 380, "8": 480, "9": 580, "10": 680, "11": 780, "12": 880
+            },
+            totalShardsPossible: 880
+        };
+
+        const charactersData = {
+            "Infantry": ["Brandenburges", "Hawkeye Force", "Combat Medic", "Alpini", "RPG Rocketeer", "Engineering Unit", "Phantom Force", "Delta Force"],
+            "Armored": ["T-44", "King Tiger", "M26 Persing", "IS-3 Heavy Tank", "A411 Centurion", "T-72", "M1A1 Abrams", "Hive Tactical Vehicle", "Leopard 2"],
+            "Artillery": ["M7 Priest", "Heavy Gustav", "BM-21", "B-4 Howizer", "Stuka zu Fuzz", "AuF1", "RT-2PM2 Topol-M", "M142 HIMARS", "8.8cm Flak 36"],
+            "Navy": ["Type VII Submarine", "HMS Prince of Wales", "Richelieu", "Akagi", "Enterprise", "Typhoon-class", "Yukikaze", "Arleigh Burke-class", "Bismark"],
+            "Air Force": ["Spitfire", "Stuka", "C-47 Skytrain", "P40 Fighter", "Mil Mi-24 Hind", "B-52 Stratofortess", "AH-64 Apache", "Harrier", "Sukhoi Su-30V"]
+        };
+
+        function renderInputs() {
+            const container = document.getElementById('container');
+            container.innerHTML = ""; 
+
+            const datalistHtml = `
+                <datalist id="level-options">
+                    ${config.levels.map(lvl => `<option value="${lvl}">`).join('')}
+                </datalist>
+            `;
+
+            container.insertAdjacentHTML('beforeend', datalistHtml);
+
+            for (const [type, characters] of Object.entries(charactersData)) {
+                const typeDiv = document.createElement('div');
+                typeDiv.innerHTML = `<h3>${type}</h3>`;
+                characters.forEach(char => {
+                    const charRow = document.createElement('div');
+                    charRow.className = 'character-row';
+                    charRow.innerHTML = `
+                        <label>${char}:</label>
+                        <input type="text" class="lvl-input" list="level-options" data-char="${char}" data-type="${type}" placeholder="Poziom" value="Locked">
+                        <input type="number" class="shard-input" data-char="${char}" placeholder="Nadmiar" value="0" min="0">
+                        <span class="char-percent">0.00%</span>
+                    `;
+                    typeDiv.appendChild(charRow);
+                });
+                container.appendChild(typeDiv);
+            }
+            container.addEventListener('input', handleLiveUpdate);
+        }
+
+        function handleLiveUpdate(event){
+            if(event.target.classList.contains('lvl-input') || event.target.classList.contains('shard-input')){
+                const row = event.target.closest('.character-row');
+                const selectedLvl = row.querySelector('.lvl-input').value;
+                const extraShards = parseInt(row.querySelector('.shard-input').value) || 0;
+                const collected = (config.shardsPerLevel[selectedLvl] || 0) + extraShards;
+                const possible = config.totalShardsPossible;
+                const percent = Math.min((collected / possible) * 100, 100).toFixed(2);
+                row.querySelector('.char-percent').textContent = `${percent}%`;
+            }
+        }
+
+        function calculateResult() {
+            const result = {
+                totalCollected: 0,
+                totalPossible: 0,
+                byType: {}
+            };
+
+            const rows = document.querySelectorAll('.character-row');
+
+            rows.forEach(row => {
+                const typeName = row.querySelector('.lvl-input').dataset.type;
+                const selectedLvl = row.querySelector('.lvl-input').value;
+                const extraShardsStr = row.querySelector('.shard-input').value;
+                const extraShards = parseInt(extraShardsStr) || 0;
+                const collected = (config.shardsPerLevel[selectedLvl] || 0) + extraShards;
+                const possible = config.totalShardsPossible;
+
+                updateResultData(result, typeName, collected, possible);
+            });
+
+            displayResults(result);
+        }
+
+        function updateResultData(result, type, collected, possible) {
+            if (!result.byType[type]) {
+                result.byType[type] = { collected: 0, possible: 0 };
+            }
+            result.totalCollected += collected;
+            result.totalPossible += possible;
+            result.byType[type].collected += collected;
+            result.byType[type].possible += possible;
+        }
+
+        function displayResults(data) {
+            const output = document.getElementById('output');
+            const totalPercent = ((data.totalCollected / data.totalPossible) * 100).toFixed(2);
+            
+            let html = `<h3>Suma całkowita: ${data.totalCollected} / ${data.totalPossible} (${totalPercent}%)</h3>`;
+            html += `<hr>`;
+
+            for (const [typeName, stats] of Object.entries(data.byType)) {
+                const typePercent = ((stats.collected / stats.possible) * 100).toFixed(2);
+                html += `
+                    <div class="type-stat">
+                        <strong>${typeName}:</strong> ${stats.collected} / ${stats.possible} (${typePercent}%)
+                    </div>
+                `;
+            }
+            
+            output.innerHTML = html;
+        }
+
+        // Uruchomienie budowania interfejsu po załadowaniu strony
+        document.addEventListener('DOMContentLoaded', () => {
+            renderInputs();
+        });
+    </script>
+</body>
+</html>
